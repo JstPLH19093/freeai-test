@@ -1,11 +1,16 @@
 name: freeai-test
 on:
   push:
+    paths:
+      - ".github/workflows/freeai.yml"
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   run:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -13,7 +18,7 @@ jobs:
         env:
           FREEAI_API_KEY: ${{ secrets.FREEAI_API_KEY }}
         run: |
-          cat > test.mjs <<'EOF'
+          cat > /tmp/test.mjs <<'EOF'
           const r = await fetch("https://www.freeai.com/api/v1/chat/completions", {
             method: "POST",
             headers: {
@@ -25,8 +30,18 @@ jobs:
               messages: [{ role: "user", content: "Write a debounce helper" }]
             })
           })
-          const data = await r.json()
-          console.log("STATUS:", r.status)
-          console.log(data.choices?.[0]?.message?.content ?? JSON.stringify(data, null, 2))
+          const data = await r.json().catch(() => ({}))
+          const out = "STATUS: " + r.status + "\n\n" +
+            (data.choices?.[0]?.message?.content ?? JSON.stringify(data, null, 2))
+          console.log(out)
+          const fs = await import("node:fs")
+          fs.writeFileSync("ergebnis.txt", out)
           EOF
-          node test.mjs
+          node /tmp/test.mjs
+      - name: Ergebnis speichern
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add ergebnis.txt
+          git commit -m "freeai Ergebnis" || echo "nichts zu committen"
+          git push
