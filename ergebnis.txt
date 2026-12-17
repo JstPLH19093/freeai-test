@@ -1,22 +1,117 @@
-ZEIT: 2026-12-17T22:06:04.858Z
-KEY VORHANDEN: ja, LAENGE: 29
-KEY BEGINNT MIT: htt...
+ZEIT: 2026-12-17T22:10:54.272Z
+KEY VORHANDEN: ja, LAENGE: 36
+KEY BEGINNT MIT: fai...
 
-=== Bearer -> STATUS 401 ===
-{
-  "error": {
-    "code": "unauthenticated",
-    "message": "Create an API token at https://www.freeai.com/settings/api.",
-    "type": "unauthenticated"
-  }
-}
+=== Bearer -> STATUS 200 ===
+Here's a modern, production-ready debounce helper written in TypeScript (easily drop-in to JavaScript). It includes configurable `leading`/`trailing` behavior, plus `cancel()` and `flush()` methods.
 
-=== x-api-key -> STATUS 401 ===
-{
-  "error": {
-    "code": "unauthenticated",
-    "message": "Create an API token at https://www.freeai.com/settings/api.",
-    "type": "unauthenticated"
-  }
+### TypeScript / JavaScript
+
+```typescript
+/**
+ * Debounces a function delay until after `wait` ms have elapsed since the last call.
+ *
+ * @param func The function to debounce.
+ * @param wait Number of milliseconds to delay.
+ * @param options Debounce configuration.
+ * @param options.leading - Invoke `func` on the very first call (default: false).
+ * @param options.trailing - Invoke `func` after the wait period ends (default: true).
+ * @returns A debounced function with `.cancel()` and `.flush()` methods.
+ *
+ * @example
+ * const debouncedResize = debounce(handleResize, 250, { leading: true, trailing: true });
+ * window.addEventListener('resize', debouncedResize);
+ * debouncedResize.cancel(); // stop pending call
+ * debouncedResize.flush();  // immediately invoke with last args
+ */
+function debounce(
+  func: (...args: any[]) => void,
+  wait: number,
+  { leading = false, trailing = true } = {}
+) {
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+  let lastArgs: any[] = [];
+  let lastThis: any = null;
+
+  const debounced = function (this: any, ...args: any[]) {
+    lastThis = this;
+    lastArgs = args;
+
+    const later = () => {
+      timeoutId = null;
+      if (trailing) {
+        func.apply(lastThis, lastArgs);
+      }
+    };
+
+    // `leading` fires immediately on the first call, then waits
+    const callNow = leading && !timeoutId;
+
+    if (callNow) {
+      func.apply(this, args);
+    }
+
+    // Only schedule a new timer if one isn't already pending
+    if (!timeoutId) {
+      timeoutId = setTimeout(later, wait);
+    }
+  };
+
+  // Cancel any pending timeout without invoking the function
+  debounced.cancel = () => {
+    if (timeoutId !== null) {
+      clearTimeout(timeoutId);
+      timeoutId = null;
+    }
+  };
+
+  // Immediately invoke with the last received args and cancel the timer
+  debounced.flush = () => {
+    if (timeoutId !== null) {
+      timeoutId = null;
+      func.apply(lastThis, lastArgs);
+    }
+  };
+
+  return debounced;
 }
+```
+
+### Usage Examples
+
+```typescript
+// 1. Basic trailing debounce (wait for silence)
+const handleScroll = debounce(() => console.log('scroll stopped'), 300);
+window.addEventListener('scroll', handleScroll);
+
+// 2. Leading edge (fire immediately, then debounce)
+const resizeHandler = debounce((width: number) => console.log('resized:', width), 250, { leading: true });
+window.addEventListener('resize', resizeHandler);
+
+// 3. Both leading & trailing
+const searchDebounced = debounce(query => console.log('search:', query), 500, { leading: true, trailing: true });
+searchDebounced('a'); // logs immediately
+searchDebounced('ab'); // waits 500ms, then logs 'search: ab'
+
+// 4. Cancel pending call
+const debounced = debounce(() => {}, 1000);
+debounced(); // schedules after 1s
+debounced.cancel(); // cancels it, nothing runs
+
+// 5. Flush pending call immediately
+const debounced2 = debounce(() => console.log('flushed!'), 1000);
+debounced2(); // schedules after 1s
+debounced2.flush(); // instantly logs "flushed!"
+```
+
+### How it works
+| Behavior | `leading` | `trailing` | Result |
+|----------|-----------|------------|--------|
+| Default | `false` | `true` | Waits until the user stops calling, then fires once |
+| Immediate + wait | `true` | `true` | Fires on 1st call, then again after silence |
+| Fire only once (first) | `true` | `false` | Fires immediately, never again |
+| Fire only once (last) | `false` | `true` | (Same as default) |
+| Never fire | `false` | `false` | No invocation (edge case) |
+
+The returned function attaches `.cancel()` and `.flush()` so you can manually control or abort pending debounced work—commonly needed in scroll/resize handlers, search inputs, or window event listeners.
 
