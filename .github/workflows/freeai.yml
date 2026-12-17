@@ -1,0 +1,32 @@
+name: freeai-test
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: freeai abfragen
+        env:
+          FREEAI_API_KEY: ${{ secrets.FREEAI_API_KEY }}
+        run: |
+          cat > test.mjs <<'EOF'
+          const r = await fetch("https://www.freeai.com/api/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": "Bearer " + process.env.FREEAI_API_KEY
+            },
+            body: JSON.stringify({
+              model: "auto/coding:free",
+              messages: [{ role: "user", content: "Write a debounce helper" }]
+            })
+          })
+          const data = await r.json()
+          console.log("STATUS:", r.status)
+          console.log(data.choices?.[0]?.message?.content ?? JSON.stringify(data, null, 2))
+          EOF
+          node test.mjs
