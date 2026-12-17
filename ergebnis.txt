@@ -1,0 +1,9 @@
+STATUS: 401
+
+{
+  "error": {
+    "code": "unauthenticated",
+    "message": "Create an API token at https://www.freeai.com/settings/api.",
+    "type": "unauthenticated"
+  }
+}
