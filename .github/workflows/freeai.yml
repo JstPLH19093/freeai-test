@@ -19,20 +19,29 @@ jobs:
           FREEAI_API_KEY: ${{ secrets.FREEAI_API_KEY }}
         run: |
           cat > /tmp/test.mjs <<'EOF'
-          const r = await fetch("https://www.freeai.com/api/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": "Bearer " + process.env.FREEAI_API_KEY
-            },
-            body: JSON.stringify({
-              model: "auto/coding:free",
-              messages: [{ role: "user", content: "Write a debounce helper" }]
-            })
+          const key = (process.env.FREEAI_API_KEY || "").trim()
+          let out = "ZEIT: " + new Date().toISOString() + "\n"
+          out += "KEY VORHANDEN: " + (key ? "ja" : "NEIN") + ", LAENGE: " + key.length + "\n"
+          out += "KEY BEGINNT MIT: " + key.slice(0, 3) + "...\n\n"
+          const body = JSON.stringify({
+            model: "auto/coding:free",
+            messages: [{ role: "user", content: "Write a debounce helper" }]
           })
-          const data = await r.json().catch(() => ({}))
-          const out = "STATUS: " + r.status + "\n\n" +
-            (data.choices?.[0]?.message?.content ?? JSON.stringify(data, null, 2))
+          const versuche = {
+            "Bearer": { "Authorization": "Bearer " + key },
+            "x-api-key": { "x-api-key": key }
+          }
+          for (const [name, h] of Object.entries(versuche)) {
+            const r = await fetch("https://www.freeai.com/api/v1/chat/completions", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", ...h },
+              body
+            })
+            const data = await r.json().catch(() => ({}))
+            out += "=== " + name + " -> STATUS " + r.status + " ===\n"
+            out += (data.choices?.[0]?.message?.content ?? JSON.stringify(data, null, 2)) + "\n\n"
+            if (r.ok) break
+          }
           console.log(out)
           const fs = await import("node:fs")
           fs.writeFileSync("ergebnis.txt", out)
@@ -43,5 +52,5 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add ergebnis.txt
-          git commit -m "freeai Ergebnis" || echo "nichts zu committen"
+          git commit -m "freeai Ergebnis"
           git push
