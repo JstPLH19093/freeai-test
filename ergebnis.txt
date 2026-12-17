@@ -1,5 +1,8 @@
-STATUS: 401
+ZEIT: 2026-12-17T22:06:04.858Z
+KEY VORHANDEN: ja, LAENGE: 29
+KEY BEGINNT MIT: htt...
 
+=== Bearer -> STATUS 401 ===
 {
   "error": {
     "code": "unauthenticated",
@@ -7,3 +10,13 @@ STATUS: 401
     "type": "unauthenticated"
   }
 }
+
+=== x-api-key -> STATUS 401 ===
+{
+  "error": {
+    "code": "unauthenticated",
+    "message": "Create an API token at https://www.freeai.com/settings/api.",
+    "type": "unauthenticated"
+  }
+}
+
